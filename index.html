@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Time‑Based Image — Kenneth Camacho</title>
+  <style>
+    :root{
+      --bg: #0b1220;
+      --fg: #e6eefc;
+      --muted:#9bb3d3;
+      --card:#121a2b;
+      --accent:#6aa7ff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--fg); background:linear-gradient(180deg,#0b1424, #0b1220 60%);
+      line-height:1.5; display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .container{
+      width:100%; max-width:900px; background:var(--card); border:1px solid rgba(255,255,255,.06);
+      border-radius:18px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    header{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:12px}
+    .id{
+      display:flex; flex-direction:column; gap:4px;
+    }
+    .id .name{font-weight:700; font-size:1.1rem}
+    .id .meta{color:var(--muted); font-size:.95rem}
+    .intro{
+      color:var(--fg); background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06);
+      padding:14px 16px; border-radius:12px; margin:14px 0 20px;
+    }
+    .image-card{
+      position:relative; border-radius:16px; overflow:hidden;
+      border:1px solid rgba(255,255,255,.07);
+      background:#0a0f1a;
+      min-height:260px;
+    }
+    .image-card img{
+      width:100%; height:420px; object-fit:cover; display:block;
+      filter:saturate(1.05) contrast(1.05);
+    }
+    .badge{
+      position:absolute; top:12px; left:12px; background:rgba(0,0,0,.45);
+      backdrop-filter: blur(6px);
+      color:#fff; padding:6px 10px; border-radius:999px; font-size:.85rem; border:1px solid rgba(255,255,255,.15);
+    }
+    .caption{
+      padding:10px 2px; color:var(--muted); font-size:.95rem;
+    }
+    .controls{
+      display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;
+    }
+    button{
+      border:1px solid rgba(255,255,255,.15); background:#0b1424; color:#fff;
+      padding:8px 12px; border-radius:10px; cursor:pointer; font-size:.95rem;
+    }
+    button:hover{border-color:var(--accent)}
+    .attribution{font-size:.8rem; color:#98a7c4; margin-top:8px}
+    footer{margin-top:18px; color:var(--muted); font-size:.9rem}
+    code{background:rgba(255,255,255,.06); padding:2px 6px; border-radius:6px; border:1px solid rgba(255,255,255,.08)}
+    a{color:#a9caff}
+  </style>
+</head>
+<body>
+  <main class="container" role="main">
+    <header>
+      <div class="id">
+        <div class="name">Kenneth Camacho</div>
+        <div class="meta">
+          <strong>Course:</strong> <span id="course">COP 4813 — Web Development</span> &nbsp;|&nbsp;
+          <strong>Major:</strong> BA in Computer Science
+        </div>
+      </div>
+      <div class="now">
+        <span id="nowText" aria-live="polite"></span>
+      </div>
+    </header>
+
+    <section class="intro">
+      Hi! This page swaps a single image based on your <em>local</em> time: Morning (6:00–11:59), Afternoon (12:00–17:59),
+      and Evening/Night (18:00–5:59). Use the buttons below (or <code>?period=morning|afternoon|night</code>) to test without changing your system clock.
+    </section>
+
+    <section class="image-card" aria-label="Time-based image">
+      <span id="badge" class="badge">—</span>
+      <img id="timeImage" alt="Time of day image" src="" />
+    </section>
+    <div class="caption" id="caption">—</div>
+    <div class="controls">
+      <button data-period="morning" aria-label="Simulate Morning">Simulate Morning</button>
+      <button data-period="afternoon" aria-label="Simulate Afternoon">Simulate Afternoon</button>
+      <button data-period="night" aria-label="Simulate Night">Simulate Night</button>
+      <button data-period="auto" aria-label="Use Current Time">Use Current Time</button>
+    </div>
+
+    <div class="attribution">
+      Images from Unsplash (royalty‑free). See README for authors/links.
+    </div>
+
+    <footer>
+      <strong>Testing tips:</strong> append <code>?period=morning</code> (or afternoon/night) to the URL, or use buttons above.
+    </footer>
+  </main>
+
+  <script>
+    const IMAGES = {
+      morning: {
+        url: "https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?q=80&w=1600&auto=format&fit=crop",
+        caption: "Good morning — sunrise vibes (6:00–11:59)",
+      },
+      afternoon: {
+        url: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1600&auto=format&fit=crop",
+        caption: "Good afternoon — bright daytime scene (12:00–17:59)",
+      },
+      night: {
+        url: "https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=1600&auto=format&fit=crop",
+        caption: "Good evening/night — Mountain night (18:00–5:59)",
+      }
+    };
+
+    function getQueryParams(){
+      const p = new URLSearchParams(window.location.search);
+      return {
+        period: p.get("period") || null,
+        time: p.get("time") || null  // optional "HH:MM" for deeper testing
+      };
+    }
+
+    function inferPeriodByHour(h){
+      // Morning: 6–11, Afternoon: 12–17, Night: 18–23 and 0–5
+      if (h >= 6 && h < 12) return "morning";
+      if (h >= 12 && h < 18) return "afternoon";
+      return "night";
+    }
+
+    function nowString(d){
+      return d.toLocaleString([], {hour:"2-digit", minute:"2-digit"}) + " • " + d.toLocaleDateString();
+    }
+
+    function selectPeriod(){
+      const { period, time } = getQueryParams();
+      if (period && ["morning","afternoon","night"].includes(period)) return period;
+      if (period === "auto") return null;
+
+      // Optional precise time test: ?time=07:30
+      if (time && /^\d{2}:\d{2}$/.test(time)){
+        const [HH, MM] = time.split(":").map(Number);
+        const fake = new Date();
+        fake.setHours(HH, MM, 0, 0);
+        return inferPeriodByHour(fake.getHours());
+      }
+
+      const d = new Date();
+      return inferPeriodByHour(d.getHours());
+    }
+
+    function render(period=null){
+      const d = new Date();
+      document.getElementById("nowText").textContent = nowString(d);
+
+      const p = period || selectPeriod();
+      const data = IMAGES[p];
+      const img = document.getElementById("timeImage");
+      img.src = data.url;
+      img.alt = data.caption;
+
+      document.getElementById("badge").textContent = p.toUpperCase();
+      document.getElementById("caption").textContent = data.caption;
+    }
+
+    // Button handlers
+    document.querySelectorAll("button[data-period]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-period");
+        if (p === "auto"){ render(null); return; }
+        history.replaceState(null, "", window.location.pathname + "?period=" + p);
+        render(p);
+      });
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
